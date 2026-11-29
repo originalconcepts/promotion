@@ -83,12 +83,11 @@ class App {
 	 * @return bool
 	 */
 	public static function promotion_runs_here( Promotion $promotion, $channel = null ) {
-		// Interim measure: Giorgio does not yet send a per-promotion platform, so
-		// every Giorgio-authored promotion is stored as web-only and would be
-		// skipped inside the app. Until Giorgio can target platforms, run its
-		// promotions on all channels (web + app). Flip the filter to false — or
-		// remove this block — once Giorgio sends the channel per promotion.
+		// Giorgio sends its real per-promotion platforms (web / app) together with config.giorgio_channels
+		// (Giorgio 29.11.2026, plugin 0.12.4). A Giorgio promotion synced before that always said "web" and
+		// ran everywhere - it keeps doing so until Giorgio pushes it again.
 		if ( 'giorgio' === $promotion->source
+			&& empty( $promotion->config['giorgio_channels'] )
 			&& apply_filters( 'promeng_giorgio_all_channels', true, $promotion ) ) {
 			return true;
 		}
@@ -97,9 +96,10 @@ class App {
 		if ( empty( $channels ) ) {
 			$channels = array( 'web' );
 		}
-		// When the app platform isn't installed everything is web; never block.
+		// When the app platform isn't installed everything is web: a local promotion never blocks; a Giorgio one
+		// chosen for the app only does not run (the app cannot be told apart, so it must not reach the website).
 		if ( ! self::is_active() ) {
-			return true;
+			return 'giorgio' === $promotion->source ? in_array( 'web', $channels, true ) : true;
 		}
 		$channel = $channel ? $channel : self::current_channel();
 		return in_array( $channel, $channels, true );

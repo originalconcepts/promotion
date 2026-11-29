@@ -1240,6 +1240,8 @@ class Cart {
 		}
 		if ( $applied ) {
 			$order->update_meta_data( '_promeng_applied', $applied );
+			// Where the order was placed (web / app): the redemption report runs later, outside the shopper's request.
+			$order->update_meta_data( '_promeng_channel', App::current_channel() );
 		}
 	}
 }

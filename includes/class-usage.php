@@ -159,7 +159,7 @@ class Usage {
 					'order_id'            => (int) $order_id,
 					'customer_id'         => (int) $order->get_customer_id(),
 					'customer_email'      => $order->get_billing_email(),
-					'channel'             => 'web',
+					'channel'             => 'app' === $order->get_meta( '_promeng_channel' ) ? 'app' : 'web',
 					'discount_amount'     => isset( $info['saved'] ) ? (float) $info['saved'] : 0.0,
 					'reported_to_giorgio' => 0,
 					'created_at'          => current_time( 'mysql' ),
