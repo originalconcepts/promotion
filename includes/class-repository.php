@@ -54,6 +54,31 @@ class Repository {
 	}
 
 	/**
+	 * Ids of every promotion in an exclusive group — active or not, so a group
+	 * member a customer redeemed before it ended still closes the group.
+	 *
+	 * @param string $group Group name (as Promotion::exclusive_group() returns it).
+	 * @return int[]
+	 */
+	public static function group_member_ids( $group ) {
+		static $cache = array();
+		$group = (string) $group;
+		if ( '' === $group ) {
+			return array();
+		}
+		if ( ! isset( $cache[ $group ] ) ) {
+			$ids = array();
+			foreach ( self::all() as $promotion ) {
+				if ( $promotion->exclusive_group() === $group ) {
+					$ids[] = (int) $promotion->id;
+				}
+			}
+			$cache[ $group ] = $ids;
+		}
+		return $cache[ $group ];
+	}
+
+	/**
 	 * Insert or update. Accepts a normalized data array (see Admin::sanitize()).
 	 *
 	 * @return int Promotion id.

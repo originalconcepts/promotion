@@ -1117,3 +1117,35 @@ msgstr "כל קופון שמוזן בזמן שהמבצע הזה מוריד מח�
 #. translators: %s: promotion name.
 msgid "%s cannot be combined with coupons."
 msgstr "לא ניתן לשלב את %s עם קופונים."
+
+#. Restrictions (0.13.0): per-customer cap, first order only, exclusive groups.
+msgid "another promotion"
+msgstr "מבצע אחר"
+
+#. translators: %s: coupon code or promotion name.
+msgid "You have already used %s."
+msgstr "כבר מימשת את %s."
+
+#. translators: %s: coupon code or promotion name.
+msgid "%s is for a first order only."
+msgstr "%s מיועד להזמנה הראשונה בלבד."
+
+#. translators: 1: this coupon or promotion, 2: the one already used.
+msgid "You have already used %2$s, so %1$s cannot be used as well."
+msgstr "כבר מימשת את %2$s, ולכן לא ניתן לממש גם את %1$s."
+
+#. translators: 1: this coupon, 2: the coupon already in the cart.
+msgid "%1$s cannot be combined with %2$s — only one of them can be used."
+msgstr "לא ניתן לממש את %1$s יחד עם %2$s — ניתן לממש רק אחד מהם."
+
+msgid "First order only"
+msgstr "הזמנה ראשונה בלבד"
+
+msgid "for a customer who has not ordered before"
+msgstr "ללקוח שעוד לא הזמין בעבר"
+
+msgid "Exclusive group"
+msgstr "קבוצת בלעדיות"
+
+msgid "Promotions with the same group name are mutually exclusive: a customer gets at most one of them, ever, and never two in one cart."
+msgstr "מבצעים עם אותו שם קבוצה שוללים זה את זה: לקוח יקבל לכל היותר אחד מהם — לתמיד — ואף פעם לא שניים באותו סל."

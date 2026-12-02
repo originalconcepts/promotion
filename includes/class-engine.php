@@ -85,6 +85,9 @@ class Engine {
 			)
 		);
 
+		$identity = Restrictions::identity_from_context( $context );
+		$taken    = Restrictions::groups_taken_by_coupons( $context ); // group => promotion id; grows as promotions apply.
+
 		foreach ( Repository::active() as $promotion ) {
 			if ( ! isset( $this->types[ $promotion->type ] ) ) {
 				continue; // type not implemented yet (e.g. buy_x_* in v0.1).
@@ -112,14 +115,17 @@ class Engine {
 					continue;
 				}
 			}
-			// Per-customer redemption cap.
-			if ( $promotion->limit_per_customer && Usage::customer_reached_limit( $promotion, $context['customer_id'], $context['customer_email'] ) ) {
+			// Per-customer cap, first order only, exclusive groups — one rule set for every loop (Restrictions).
+			if ( Restrictions::blocked( $promotion, $identity ) || Restrictions::group_held_by_other( $promotion, $taken ) ) {
 				continue;
 			}
 
 			$result = $this->types[ $promotion->type ]->evaluate( $promotion, $cart, $context );
 			if ( empty( $result['qualifies'] ) ) {
 				continue;
+			}
+			if ( '' !== $promotion->exclusive_group() ) {
+				$taken[ $promotion->exclusive_group() ] = (int) $promotion->id; // one promotion of a group per cart.
 			}
 
 			// Merge per-line discounts (largest discount wins per unit; full
@@ -184,6 +190,9 @@ class Engine {
 		);
 
 		$messages = array();
+		$identity = Restrictions::identity_from_context( $context );
+		$taken    = Restrictions::groups_taken_by_coupons( $context ); // no nudge toward a group already held in the cart.
+
 		foreach ( Repository::active() as $promotion ) {
 			if ( ! isset( $this->types[ $promotion->type ] ) || ! $promotion->is_live() || ! $promotion->is_automatic() ) {
 				continue;
@@ -194,7 +203,8 @@ class Engine {
 			if ( ! $promotion->customer_type_allowed( ! empty( $context['is_logged_in'] ) ) ) {
 				continue;
 			}
-			if ( $promotion->limit_per_customer && Usage::customer_reached_limit( $promotion, $context['customer_id'], $context['customer_email'] ) ) {
+			// Per-customer cap, first order only, exclusive groups — one rule set for every loop (Restrictions).
+			if ( Restrictions::blocked( $promotion, $identity ) || Restrictions::group_held_by_other( $promotion, $taken ) ) {
 				continue;
 			}
 			$msg = $this->types[ $promotion->type ]->encouragement( $promotion, $cart, $context );
@@ -226,6 +236,9 @@ class Engine {
 
 		$out  = array();
 		$seen = array();
+		$identity = Restrictions::identity_from_context( $context );
+		$taken    = Restrictions::groups_taken_by_coupons( $context ); // no nudge toward a group already held in the cart.
+
 		foreach ( Repository::active() as $promotion ) {
 			if ( ! isset( $this->types[ $promotion->type ] ) || ! $promotion->is_live() || ! $promotion->is_automatic() ) {
 				continue;
@@ -236,7 +249,8 @@ class Engine {
 			if ( ! $promotion->customer_type_allowed( ! empty( $context['is_logged_in'] ) ) ) {
 				continue;
 			}
-			if ( $promotion->limit_per_customer && Usage::customer_reached_limit( $promotion, $context['customer_id'], $context['customer_email'] ) ) {
+			// Per-customer cap, first order only, exclusive groups — one rule set for every loop (Restrictions).
+			if ( Restrictions::blocked( $promotion, $identity ) || Restrictions::group_held_by_other( $promotion, $taken ) ) {
 				continue;
 			}
 			$msg = $this->types[ $promotion->type ]->encouragement( $promotion, $cart, $context );
@@ -274,6 +288,9 @@ class Engine {
 		if ( ! Hub::licensed() ) {
 			return $out; // restricted mode: no gift is earned, so leftover gift lines get removed.
 		}
+		$identity = Restrictions::identity_from_context( $context );
+		$taken    = Restrictions::groups_taken_by_coupons( $context );
+
 		foreach ( Repository::active() as $promotion ) {
 			if ( 'buy_x_get_y' !== $promotion->type ) {
 				continue;
@@ -287,7 +304,8 @@ class Engine {
 			if ( ! $promotion->customer_type_allowed( ! empty( $context['is_logged_in'] ) ) ) {
 				continue;
 			}
-			if ( $promotion->limit_per_customer && Usage::customer_reached_limit( $promotion, isset( $context['customer_id'] ) ? $context['customer_id'] : 0, isset( $context['customer_email'] ) ? $context['customer_email'] : '' ) ) {
+			// Per-customer cap, first order only, exclusive groups — one rule set for every loop (Restrictions).
+			if ( Restrictions::blocked( $promotion, $identity ) || Restrictions::group_held_by_other( $promotion, $taken ) ) {
 				continue;
 			}
 			$type = $this->get_type( $promotion->type );
@@ -297,6 +315,9 @@ class Engine {
 			$gift = $type->auto_gift( $promotion, $cart, $context );
 			if ( $gift && (int) $gift['product_id'] > 0 && (int) $gift['qty'] > 0 ) {
 				$out[ $promotion->id ] = $gift;
+				if ( '' !== $promotion->exclusive_group() ) {
+					$taken[ $promotion->exclusive_group() ] = (int) $promotion->id;
+				}
 			}
 		}
 		return $out;

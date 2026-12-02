@@ -3,7 +3,7 @@
  * Plugin Name:       Promotion Engine
  * Plugin URI:        https://giorgio.co.il
  * Description:        A self-contained promotions engine for WooCommerce (% / ₪ discount, Buy X Pay Y, Buy X Get Y). Works standalone, and can sync promotion definitions from Giorgio via API. Display name is a placeholder — rebrand via PROMENG_DISPLAY_NAME.
- * Version:           0.12.4
+ * Version:           0.13.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            OC Pluginz
@@ -53,7 +53,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // The suite's shared admin chrome (one "OC Pluginz" menu for every OC plugin on the site); the newest bundled copy wins.
 require_once __DIR__ . '/oc-pluginz/loader.php';
 
-define( 'PROMENG_VERSION', '0.12.4' );
+define( 'PROMENG_VERSION', '0.13.0' );
 define( 'PROMENG_FILE', __FILE__ );
 define( 'PROMENG_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PROMENG_URL', plugin_dir_url( __FILE__ ) );
@@ -82,6 +82,7 @@ require_once PROMENG_DIR . 'includes/class-cart.php';
 require_once PROMENG_DIR . 'includes/class-catalog.php';
 require_once PROMENG_DIR . 'includes/class-cache.php';
 require_once PROMENG_DIR . 'includes/class-coupon.php';
+require_once PROMENG_DIR . 'includes/class-restrictions.php';
 require_once PROMENG_DIR . 'includes/class-influencer.php';
 require_once PROMENG_DIR . 'includes/class-settings.php';
 require_once PROMENG_DIR . 'includes/class-app.php';

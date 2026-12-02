@@ -120,6 +120,18 @@ $product_options = function ( $ids ) {
 				<input type="radio" name="customer_type" value="guest" <?php checked( $customer_type, 'guest' ); ?> <?php echo esc_attr( $disabled ); ?>>
 				<span><strong><?php esc_html_e( 'Guests', 'promotion-engine' ); ?></strong> — <?php esc_html_e( 'only shoppers who are not logged in', 'promotion-engine' ); ?></span>
 			</label>
+			<label class="promeng-row promeng-toggle-row">
+				<span class="promeng-switch">
+					<input type="checkbox" name="first_order_only" value="1" <?php checked( $promotion->first_order_only() ); ?> <?php echo esc_attr( $disabled ); ?>>
+					<span class="promeng-slider"></span>
+				</span>
+				<span><strong><?php esc_html_e( 'First order only', 'promotion-engine' ); ?></strong> — <?php esc_html_e( 'for a customer who has not ordered before', 'promotion-engine' ); ?></span>
+			</label>
+			<p class="promeng-row">
+				<label for="promeng-exclusive-group"><strong><?php esc_html_e( 'Exclusive group', 'promotion-engine' ); ?></strong></label><br>
+				<input type="text" id="promeng-exclusive-group" name="exclusive_group" class="regular-text" value="<?php echo esc_attr( $promotion->exclusive_group() ); ?>" placeholder="welcome" <?php echo esc_attr( $disabled ); ?>>
+				<span class="description"><?php esc_html_e( 'Promotions with the same group name are mutually exclusive: a customer gets at most one of them, ever, and never two in one cart.', 'promotion-engine' ); ?></span>
+			</p>
 		</div>
 
 

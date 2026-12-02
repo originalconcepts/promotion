@@ -111,6 +111,32 @@ class Promotion {
 	}
 
 	/**
+	 * The exclusive group this promotion belongs to ('' = none). Promotions that
+	 * share a group exclude each other per customer (see Restrictions). Stored in
+	 * config so Giorgio can send it without a schema change; compared as trimmed
+	 * lowercase text, so a Hebrew group name works as well as "welcome".
+	 *
+	 * @return string
+	 */
+	public function exclusive_group() {
+		$group = $this->get( 'exclusive_group', '' );
+		if ( ! is_string( $group ) ) {
+			return '';
+		}
+		$group = trim( $group );
+		return function_exists( 'mb_strtolower' ) ? mb_strtolower( $group ) : strtolower( $group );
+	}
+
+	/**
+	 * Only for a customer with no earlier order (see Restrictions).
+	 *
+	 * @return bool
+	 */
+	public function first_order_only() {
+		return ! empty( $this->get( 'first_order_only', false ) );
+	}
+
+	/**
 	 * Whether the promotion is currently within its scheduling window.
 	 * Checks active flag, date range, and weekday restriction.
 	 *

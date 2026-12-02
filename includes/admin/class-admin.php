@@ -419,6 +419,13 @@ class Admin {
 		// Coupons may be shut out while this promotion discounts the cart (any type).
 		$config['block_coupons'] = ! empty( $post['block_coupons'] );
 
+		// Who may still use it (Restrictions): a customer's first order only, and an exclusive group.
+		$config['first_order_only'] = ! empty( $post['first_order_only'] );
+		$group                      = isset( $post['exclusive_group'] ) ? trim( sanitize_text_field( wp_unslash( $post['exclusive_group'] ) ) ) : '';
+		if ( '' !== $group ) {
+			$config['exclusive_group'] = $group;
+		}
+
 		// Influencer assignment (when the OC Influencer Dashboard plugin is active).
 		if ( Influencer::is_active() && ! empty( $post['requires_coupon'] ) ) {
 			$config[ Influencer::CFG_USER ]   = isset( $post['influencer_user_id'] ) ? (int) $post['influencer_user_id'] : 0;

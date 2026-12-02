@@ -1238,8 +1238,33 @@ class Cart {
 				'saved'       => (float) $info['saved'],
 			);
 		}
+		// Coupon-required discount promotions are applied by WooCommerce, not the engine, so they are
+		// not in $eval['applied']. Record them too: their usage rows are what per-customer caps,
+		// first-order-only and exclusive groups count (Restrictions) — and what Giorgio is told.
+		// Kept in their own meta so the "You saved" row (which reads _promeng_applied) is unchanged.
+		$coupons = array();
+		foreach ( (array) $cart->get_applied_coupons() as $code ) {
+			$promotion = Coupon::lookup( $code );
+			if ( ! $promotion || 'discount' !== $promotion->type || isset( $applied[ $promotion->id ] ) ) {
+				continue; // Buy-X coupon promotions are applied by the engine and are already above.
+			}
+			$coupons[ $promotion->id ] = array(
+				'name'        => $promotion->name,
+				'type'        => $promotion->type,
+				'external_id' => $promotion->external_id,
+				'coupon_code' => $promotion->coupon_code,
+				'saved'       => (float) $cart->get_coupon_discount_amount( $code, ! $cart->display_prices_including_tax() ),
+				'via'         => 'coupon',
+			);
+		}
+
 		if ( $applied ) {
 			$order->update_meta_data( '_promeng_applied', $applied );
+		}
+		if ( $coupons ) {
+			$order->update_meta_data( '_promeng_applied_coupons', $coupons );
+		}
+		if ( $applied || $coupons ) {
 			// Where the order was placed (web / app): the redemption report runs later, outside the shopper's request.
 			$order->update_meta_data( '_promeng_channel', App::current_channel() );
 		}

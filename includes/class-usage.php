@@ -29,24 +29,111 @@ class Usage {
 		if ( ! $promotion->limit_per_customer ) {
 			return false;
 		}
-		global $wpdb;
-		$table = Installer::usage_table();
-
-		if ( $customer_id ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$count = (int) $wpdb->get_var(
-				$wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE promotion_id = %d AND customer_id = %d", $promotion->id, $customer_id )
-			);
-		} elseif ( $email ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$count = (int) $wpdb->get_var(
-				$wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE promotion_id = %d AND customer_email = %s", $promotion->id, $email )
-			);
-		} else {
+		$identity = Restrictions::identity_from_context( array( 'customer_id' => $customer_id, 'customer_email' => $email ) );
+		if ( empty( $identity['ids'] ) && empty( $identity['emails'] ) ) {
 			return false; // guest with no email yet — can't cap reliably pre-checkout.
 		}
+		return self::redemptions( array( (int) $promotion->id ), $identity ) >= (int) $promotion->limit_per_customer;
+	}
 
-		return $count >= (int) $promotion->limit_per_customer;
+	/**
+	 * WHERE fragment matching a shopper by user id OR any of their emails — so a
+	 * customer who once ordered as a guest, or whose billing email differs from
+	 * the account's, is still recognised.
+	 *
+	 * @param array $identity ids + emails (Restrictions).
+	 * @param array $params   Prepared-statement params, appended to.
+	 * @return string '' when the identity is empty.
+	 */
+	private static function identity_sql( array $identity, array &$params ) {
+		$parts = array();
+		$ids   = array_values( array_filter( array_map( 'intval', isset( $identity['ids'] ) ? (array) $identity['ids'] : array() ) ) );
+		$mails = array_values( array_filter( isset( $identity['emails'] ) ? (array) $identity['emails'] : array() ) );
+		if ( $ids ) {
+			$parts[] = 'customer_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')';
+			$params  = array_merge( $params, $ids );
+		}
+		if ( $mails ) {
+			$parts[] = 'LOWER(customer_email) IN (' . implode( ',', array_fill( 0, count( $mails ), '%s' ) ) . ')';
+			$params  = array_merge( $params, $mails );
+		}
+		return $parts ? '(' . implode( ' OR ', $parts ) . ')' : '';
+	}
+
+	/**
+	 * How many orders of this shopper carried any of these promotions.
+	 *
+	 * @param int[] $promotion_ids Promotion ids.
+	 * @param array $identity      ids + emails.
+	 * @return int
+	 */
+	public static function redemptions( array $promotion_ids, array $identity ) {
+		global $wpdb;
+		$promotion_ids = array_values( array_filter( array_map( 'intval', $promotion_ids ) ) );
+		$params        = $promotion_ids;
+		$who           = self::identity_sql( $identity, $params );
+		$count         = 0;
+		if ( $promotion_ids && '' !== $who ) {
+			$table = Installer::usage_table();
+			$sql   = "SELECT COUNT(DISTINCT order_id) FROM {$table} WHERE promotion_id IN (" . implode( ',', array_fill( 0, count( $promotion_ids ), '%d' ) ) . ") AND {$who}";
+			$count = (int) $wpdb->get_var( $wpdb->prepare( $sql, $params ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+		}
+		return (int) apply_filters( 'promeng_redemptions', $count, $promotion_ids, $identity );
+	}
+
+	/**
+	 * The first of these promotions this shopper redeemed (0 = none).
+	 *
+	 * @param int[] $promotion_ids Promotion ids.
+	 * @param array $identity      ids + emails.
+	 * @return int
+	 */
+	public static function first_redeemed( array $promotion_ids, array $identity ) {
+		global $wpdb;
+		$promotion_ids = array_values( array_filter( array_map( 'intval', $promotion_ids ) ) );
+		$params        = $promotion_ids;
+		$who           = self::identity_sql( $identity, $params );
+		$id            = 0;
+		if ( $promotion_ids && '' !== $who ) {
+			$table = Installer::usage_table();
+			$sql   = "SELECT promotion_id FROM {$table} WHERE promotion_id IN (" . implode( ',', array_fill( 0, count( $promotion_ids ), '%d' ) ) . ") AND {$who} ORDER BY id ASC LIMIT 1";
+			$id    = (int) $wpdb->get_var( $wpdb->prepare( $sql, $params ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+		}
+		return (int) apply_filters( 'promeng_first_redeemed', $id, $promotion_ids, $identity );
+	}
+
+	/**
+	 * Has this shopper placed an order before? Unpaid, failed, cancelled,
+	 * refunded and draft orders do not count; every other status does.
+	 *
+	 * @param array $identity ids + emails.
+	 * @return bool
+	 */
+	public static function has_prior_order( array $identity ) {
+		static $memo = array();
+		$key = md5( wp_json_encode( $identity ) );
+		if ( ! isset( $memo[ $key ] ) ) {
+			$has = false;
+			if ( function_exists( 'wc_get_orders' ) && function_exists( 'wc_get_order_statuses' ) ) {
+				$statuses = array_values( array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-pending', 'wc-failed', 'wc-cancelled', 'wc-refunded', 'wc-checkout-draft' ) ) );
+				foreach ( isset( $identity['ids'] ) ? (array) $identity['ids'] : array() as $id ) {
+					if ( wc_get_orders( array( 'customer_id' => (int) $id, 'status' => $statuses, 'limit' => 1, 'return' => 'ids' ) ) ) {
+						$has = true;
+						break;
+					}
+				}
+				if ( ! $has ) {
+					foreach ( isset( $identity['emails'] ) ? (array) $identity['emails'] : array() as $email ) {
+						if ( wc_get_orders( array( 'billing_email' => $email, 'status' => $statuses, 'limit' => 1, 'return' => 'ids' ) ) ) {
+							$has = true;
+							break;
+						}
+					}
+				}
+			}
+			$memo[ $key ] = $has;
+		}
+		return (bool) apply_filters( 'promeng_has_prior_order', $memo[ $key ], $identity );
 	}
 
 	/**
@@ -144,7 +231,15 @@ class Usage {
 		}
 
 		$applied = $order->get_meta( '_promeng_applied' );
-		if ( empty( $applied ) || ! is_array( $applied ) ) {
+		$applied = is_array( $applied ) ? $applied : array();
+		// Coupon-required discount promotions are applied by WooCommerce, not the
+		// engine, so they travel separately (Cart::store_applied_on_order). Their
+		// rows are what per-customer limits and exclusive groups count.
+		$coupons = $order->get_meta( '_promeng_applied_coupons' );
+		if ( is_array( $coupons ) ) {
+			$applied += $coupons;
+		}
+		if ( empty( $applied ) ) {
 			return;
 		}
 
