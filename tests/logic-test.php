@@ -13,6 +13,9 @@
  * transition and its single email, check-now, and the three gates: the engine
  * applies nothing, the plugin's coupon codes do not exist, the catalog shows
  * no label — all three back at once when the site is licensed again.
+ * Also covered (0.13.0): who may still use a promotion — the per-customer cap
+ * (matched by user id or any email), first order only, and exclusive groups
+ * (history and in-cart), across the engine's apply and gift loops.
  */
 
 define( 'ABSPATH', '/tmp/' );
@@ -28,6 +31,8 @@ $GLOBALS['t_mail']     = array();
 $GLOBALS['t_user']     = 0;
 $GLOBALS['t_admin']    = false;
 $GLOBALS['t_get']      = array();
+$GLOBALS['t_users']    = array(); // user id => account email
+$GLOBALS['t_orders']   = array(); // each: customer_id, billing_email, status
 
 /* ---------------------------------------------------------------- WP stubs */
 function __( $t, $d = '' ) { return $t; }
@@ -67,6 +72,18 @@ function wp_nonce_url( $url, $a = -1 ) { return $url; }
 function sanitize_key( $t ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $t ) ); }
 function sanitize_text_field( $t ) { return trim( (string) $t ); }
 function is_email( $t ) { return false !== filter_var( $t, FILTER_VALIDATE_EMAIL ); }
+function get_userdata( $id ) { return isset( $GLOBALS['t_users'][ $id ] ) ? (object) array( 'ID' => $id, 'user_email' => $GLOBALS['t_users'][ $id ] ) : false; }
+function wc_get_order_statuses() { return array_fill_keys( array( 'wc-pending', 'wc-processing', 'wc-on-hold', 'wc-completed', 'wc-cancelled', 'wc-refunded', 'wc-failed', 'wc-checkout-draft' ), '' ); }
+function wc_get_orders( $args ) {
+	$out = array();
+	foreach ( $GLOBALS['t_orders'] as $i => $o ) {
+		if ( isset( $args['status'] ) && ! in_array( $o['status'], (array) $args['status'], true ) ) { continue; }
+		if ( isset( $args['customer_id'] ) && (int) $o['customer_id'] !== (int) $args['customer_id'] ) { continue; }
+		if ( isset( $args['billing_email'] ) && strtolower( $o['billing_email'] ) !== strtolower( $args['billing_email'] ) ) { continue; }
+		$out[] = $i + 1;
+	}
+	return isset( $args['limit'] ) && $args['limit'] > 0 ? array_slice( $out, 0, $args['limit'] ) : $out;
+}
 function wp_unslash( $v ) { return $v; }
 function wp_clear_scheduled_hook( $h ) {}
 function wp_next_scheduled( $h ) { return false; }
@@ -98,7 +115,11 @@ function is_wp_error( $t ) { return $t instanceof WP_Error; }
 class T_Wpdb {
 	public $prefix = 'wp_';
 	public $rows   = array(); // promotion rows
-	public function prepare( $q, ...$args ) { return vsprintf( str_replace( array( '%d', '%s', '%f' ), array( '%d', "'%s'", '%F' ), $q ), $args ); }
+	public $usage  = array(); // usage rows: id, promotion_id, order_id, customer_id, customer_email
+	public function prepare( $q, ...$args ) {
+		if ( 1 === count( $args ) && is_array( $args[0] ) ) { $args = $args[0]; } // like wpdb: the args may come as one array
+		return vsprintf( str_replace( array( '%d', '%s', '%f' ), array( '%d', "'%s'", '%F' ), $q ), $args );
+	}
 	public function get_results( $q, $o = ARRAY_A ) {
 		if ( false !== strpos( $q, 'WHERE active = 1' ) ) {
 			return array_values( array_filter( $this->rows, function ( $r ) { return 1 === (int) $r['active']; } ) );
@@ -106,13 +127,32 @@ class T_Wpdb {
 		return array_values( $this->rows );
 	}
 	public function get_var( $q ) {
+		// Usage::redemptions() / first_redeemed(): read the usage fixture the way the SQL does.
+		if ( preg_match( '/FROM \S*pe_promotion_usage WHERE promotion_id IN \(([^)]*)\)/', $q, $m ) ) {
+			$pids  = array_map( 'intval', explode( ',', $m[1] ) );
+			$ids   = preg_match( '/customer_id IN \(([^)]*)\)/', $q, $a ) ? array_map( 'intval', explode( ',', $a[1] ) ) : array();
+			$mails = preg_match( '/LOWER\(customer_email\) IN \(([^)]*)\)/', $q, $b ) ? array_map( function ( $x ) { return trim( $x, " '" ); }, explode( ',', $b[1] ) ) : array();
+			$hits  = array_values( array_filter( $this->usage, function ( $u ) use ( $pids, $ids, $mails ) {
+				return in_array( (int) $u['promotion_id'], $pids, true ) && ( in_array( (int) $u['customer_id'], $ids, true ) || in_array( strtolower( (string) $u['customer_email'] ), $mails, true ) );
+			} ) );
+			if ( false !== strpos( $q, 'COUNT(DISTINCT order_id)' ) ) {
+				return count( array_unique( array_map( function ( $u ) { return $u['order_id']; }, $hits ) ) );
+			}
+			usort( $hits, function ( $x, $y ) { return $x['id'] - $y['id']; } );
+			return $hits ? $hits[0]['promotion_id'] : null;
+		}
 		if ( false !== strpos( $q, "source = 'giorgio'" ) ) {
 			foreach ( $this->rows as $r ) { if ( 'giorgio' === $r['source'] ) { return $r['id']; } }
 			return null;
 		}
 		return 0;
 	}
-	public function get_row( $q, $o = ARRAY_A ) { return null; }
+	public function get_row( $q, $o = ARRAY_A ) {
+		if ( preg_match( '/WHERE id = (\d+)/', $q, $m ) ) {
+			foreach ( $this->rows as $r ) { if ( (int) $r['id'] === (int) $m[1] ) { return $r; } }
+		}
+		return null;
+	}
 }
 define( 'ARRAY_A', 'ARRAY_A' );
 $wpdb = new T_Wpdb();
@@ -132,6 +172,7 @@ require $root . '/includes/types/class-type-buy-x-get-y.php';
 require $root . '/includes/class-engine.php';
 require $root . '/includes/class-catalog.php';
 require $root . '/includes/class-coupon.php';
+require $root . '/includes/class-restrictions.php';
 require $root . '/includes/class-settings.php';
 require $root . '/includes/giorgio/class-settings.php';
 require $root . '/includes/admin/class-admin.php';
@@ -354,6 +395,58 @@ ok( is_wp_error( $res ) && '' === Hub::key() && Hub::RESTRICTED === Hub::mode_re
 $GLOBALS['t_http'] = $answer( 'active', $d( 200 * $day ) );
 $res = Hub::connect( $key );
 ok( true === $res && Hub::licensed() && Hub::FULL === Hub::mode_record()['mode'], 'an accepted connect: full, recorded' );
+
+echo "Restrictions (0.13.0): per-customer cap, first order only, exclusive groups\n";
+$reset();
+$GLOBALS['t_options'][ PromoEngine\Giorgio\Settings::OPTION ] = array( 'enabled' => false, 'base_url' => 'https://api.giorgio.co.il/v1', 'api_key' => 'secret', 'webhook_secret' => 'w' );
+Hub::reset();
+PromoEngine\Restrictions::reset();
+$cfg = function ( $extra ) { return json_encode( array_merge( array( 'applies_to' => 'all', 'discount_type' => 'percent', 'discount_value' => 5, 'product_ids' => array(), 'category_ids' => array(), 'excluded_product_ids' => array() ), $extra ) ); };
+$wpdb->rows = array(
+	$promo_row( 20, 'local', array( 'name' => 'Welcome A', 'coupon_code' => 'GRPA', 'requires_coupon' => 1, 'config' => $cfg( array( 'exclusive_group' => 'Welcome' ) ) ) ),
+	$promo_row( 21, 'local', array( 'name' => 'Welcome B', 'coupon_code' => 'GRPB', 'requires_coupon' => 1, 'config' => $cfg( array( 'exclusive_group' => ' welcome ' ) ) ) ),
+	$promo_row( 22, 'local', array( 'name' => 'Welcome auto', 'config' => $cfg( array( 'exclusive_group' => 'welcome' ) ) ) ),
+	$promo_row( 23, 'local', array( 'name' => 'Once', 'coupon_code' => 'ONCE', 'requires_coupon' => 1, 'limit_per_customer' => 1, 'config' => $cfg( array() ) ) ),
+	$promo_row( 24, 'local', array( 'name' => 'First', 'coupon_code' => 'FIRST', 'requires_coupon' => 1, 'config' => $cfg( array( 'first_order_only' => true ) ) ) ),
+);
+$GLOBALS['t_users'] = array( 5 => 'five@example.com', 6 => 'six@example.com', 7 => 'seven@example.com', 8 => 'eight@example.com', 9 => 'nine@example.com' );
+$who = function ( $id ) { return PromoEngine\Restrictions::identity_from_context( array( 'customer_id' => $id, 'customer_email' => '' ) ); };
+$p = function ( $id ) { return PromoEngine\Repository::find( $id ); };
+$ctx = function ( $id, $coupons = array() ) use ( $context ) { return array_merge( $context, array( 'customer_id' => $id, 'is_logged_in' => $id > 0, 'applied_coupons' => $coupons ) ); };
+eq( 'welcome', $p( 21 )->exclusive_group(), 'a group name is compared trimmed and lowercase' );
+ok( null === PromoEngine\Restrictions::blocked( $p( 21 ), $who( 5 ) ), 'nothing redeemed: B allowed' );
+ok( in_array( 22, array_keys( $engine->evaluate( $lines, $ctx( 5 ) )['applied'] ), true ), 'nothing redeemed: the automatic group member applies' );
+
+$wpdb->usage = array( array( 'id' => 1, 'promotion_id' => 20, 'order_id' => 100, 'customer_id' => 5, 'customer_email' => 'five@example.com' ) );
+PromoEngine\Restrictions::reset();
+$v = PromoEngine\Restrictions::blocked( $p( 21 ), $who( 5 ) );
+ok( $v && PromoEngine\Restrictions::GROUP === $v['rule'] && 20 === (int) $v['other']->id, 'A redeemed: B is refused, and the verdict names A' );
+ok( false !== strpos( PromoEngine\Restrictions::message( $p( 21 ), $v ), 'GRPA' ), 'the message names the code already used' );
+ok( null === PromoEngine\Restrictions::blocked( $p( 20 ), $who( 5 ) ), 'A itself is not refused by its own group (no cap on A)' );
+ok( ! in_array( 22, array_keys( $engine->evaluate( $lines, $ctx( 5 ) )['applied'] ), true ), 'A redeemed: the automatic group member stands down' );
+
+ok( in_array( 22, array_keys( $engine->evaluate( $lines, $ctx( 6 ) )['applied'] ), true ), 'another customer: the automatic member applies' );
+ok( ! in_array( 22, array_keys( $engine->evaluate( $lines, $ctx( 6, array( 'grpa' ) ) )['applied'] ), true ), 'a group code in the cart holds the group: the automatic member stands down' );
+eq( array( 'welcome' => 20 ), PromoEngine\Restrictions::groups_taken_by_coupons( $ctx( 6, array( 'grpa' ) ) ), 'the code in the cart is recorded as holding its group' );
+
+$wpdb->usage[] = array( 'id' => 2, 'promotion_id' => 23, 'order_id' => 101, 'customer_id' => 0, 'customer_email' => 'SIX@example.com' );
+PromoEngine\Restrictions::reset();
+$v = PromoEngine\Restrictions::blocked( $p( 23 ), $who( 6 ) );
+ok( $v && PromoEngine\Restrictions::LIMIT === $v['rule'], 'cap 1: an earlier GUEST order under the account email counts (id OR email)' );
+ok( ! PromoEngine\Usage::customer_reached_limit( $p( 23 ), 5, '' ), 'cap 1: a customer who never used it is under the cap' );
+
+$GLOBALS['t_orders'] = array(
+	array( 'customer_id' => 7, 'billing_email' => 'seven@example.com', 'status' => 'wc-completed' ),
+	array( 'customer_id' => 8, 'billing_email' => 'eight@example.com', 'status' => 'wc-cancelled' ),
+	array( 'customer_id' => 0, 'billing_email' => 'nine@example.com', 'status' => 'wc-processing' ),
+);
+PromoEngine\Restrictions::reset();
+$v = PromoEngine\Restrictions::blocked( $p( 24 ), $who( 7 ) );
+ok( $v && PromoEngine\Restrictions::FIRST_ORDER === $v['rule'], 'first order only: refused once the customer has a completed order' );
+ok( null === PromoEngine\Restrictions::blocked( $p( 24 ), $who( 8 ) ), 'first order only: a cancelled order does not count' );
+$v = PromoEngine\Restrictions::blocked( $p( 24 ), $who( 9 ) );
+ok( $v && PromoEngine\Restrictions::FIRST_ORDER === $v['rule'], 'first order only: an earlier guest order under the account email counts' );
+ok( null === PromoEngine\Restrictions::blocked( $p( 24 ), PromoEngine\Restrictions::identity_from_context( array( 'customer_id' => 0, 'customer_email' => '' ) ) ), 'a guest with no email yet is not refused before checkout' );
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit( $fail ? 1 : 0 );

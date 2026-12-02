@@ -103,7 +103,7 @@ class Restrictions {
 	 * @return array|null null when allowed; otherwise array( 'rule' => LIMIT|FIRST_ORDER|GROUP, 'other' => Promotion|null ).
 	 */
 	public static function blocked( Promotion $promotion, array $identity ) {
-		$key = (int) $promotion->id . '|' . md5( wp_json_encode( $identity ) );
+		$key = (int) $promotion->id . '|' . md5( (string) json_encode( $identity ) ); // internal key only
 		if ( array_key_exists( $key, self::$memo ) ) {
 			return self::$memo[ $key ];
 		}
@@ -199,8 +199,9 @@ class Restrictions {
 		return '';
 	}
 
-	/** Forget memoised verdicts (tests; after an order is recorded). */
+	/** Forget memoised verdicts (tests; after an order is recorded, a long process may ask again). */
 	public static function reset() {
 		self::$memo = array();
+		Usage::reset_memo();
 	}
 }

@@ -18,6 +18,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Usage {
 
+	/** @var array Per-request memo of has_prior_order(), keyed by identity. */
+	private static $prior_memo = array();
+
 	/**
 	 * Has this customer already hit the per-customer cap for this promotion?
 	 *
@@ -110,9 +113,8 @@ class Usage {
 	 * @return bool
 	 */
 	public static function has_prior_order( array $identity ) {
-		static $memo = array();
-		$key = md5( wp_json_encode( $identity ) );
-		if ( ! isset( $memo[ $key ] ) ) {
+		$key = md5( (string) json_encode( $identity ) ); // internal key only
+		if ( ! isset( self::$prior_memo[ $key ] ) ) {
 			$has = false;
 			if ( function_exists( 'wc_get_orders' ) && function_exists( 'wc_get_order_statuses' ) ) {
 				$statuses = array_values( array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-pending', 'wc-failed', 'wc-cancelled', 'wc-refunded', 'wc-checkout-draft' ) ) );
@@ -131,9 +133,14 @@ class Usage {
 					}
 				}
 			}
-			$memo[ $key ] = $has;
+			self::$prior_memo[ $key ] = $has;
 		}
-		return (bool) apply_filters( 'promeng_has_prior_order', $memo[ $key ], $identity );
+		return (bool) apply_filters( 'promeng_has_prior_order', self::$prior_memo[ $key ], $identity );
+	}
+
+	/** Forget memoised prior-order answers (Restrictions::reset()). */
+	public static function reset_memo() {
+		self::$prior_memo = array();
 	}
 
 	/**
@@ -264,6 +271,7 @@ class Usage {
 
 		$order->update_meta_data( '_promeng_usage_recorded', 1 );
 		$order->save();
+		Restrictions::reset(); // this customer now has an order: later checks in the same process must see it.
 
 		do_action( 'promeng_usage_recorded', $order_id );
 	}
