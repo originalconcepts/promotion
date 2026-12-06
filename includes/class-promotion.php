@@ -111,6 +111,26 @@ class Promotion {
 	}
 
 	/**
+	 * The end of the promotion as a real (UTC) Unix timestamp, or 0 when open-ended.
+	 * starts_at / ends_at hold site wall-clock time — is_live() compares them with
+	 * current_time( 'timestamp' ) — so anything that needs an absolute moment
+	 * (a coupon's expiry, a countdown) has to read them in the site timezone.
+	 *
+	 * @return int
+	 */
+	public function ends_timestamp() {
+		if ( ! $this->ends_at ) {
+			return 0;
+		}
+		try {
+			$dt = new \DateTime( $this->ends_at, function_exists( 'wp_timezone' ) ? wp_timezone() : new \DateTimeZone( 'UTC' ) );
+			return (int) $dt->getTimestamp();
+		} catch ( \Exception $e ) {
+			return (int) strtotime( $this->ends_at );
+		}
+	}
+
+	/**
 	 * Whether the promotion is currently within its scheduling window.
 	 * Checks active flag, date range, and weekday restriction.
 	 *

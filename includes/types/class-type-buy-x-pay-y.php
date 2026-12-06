@@ -47,14 +47,27 @@ class BuyXPayY implements Type {
 		$scope    = $promotion->get( 'scope', 'product' );
 		$excluded = array_map( 'intval', (array) $promotion->get( 'excluded_product_ids', array() ) );
 
+		$by_units   = $this->counts_units( $promotion );
 		$qualifying = array();
 		$total_qty  = 0.0;
+		$real_qty   = array(); // line key => quantity as it sits in the cart (what a per-unit discount multiplies by).
 		foreach ( $cart as $line ) {
 			if ( ! $this->matches( $line, $promotion, $scope, $excluded ) ) {
 				continue;
 			}
-			$qualifying[] = array( 'key' => $line['key'], 'price' => (float) $line['price'], 'qty' => (float) $line['qty'] );
-			$total_qty   += (float) $line['qty'];
+			$count = $this->line_count( $line, $by_units );
+			if ( $count <= 0 ) {
+				continue;
+			}
+			// 'qty' and 'price' are in the promotion's counting unit: per kg / per item as in the cart, or — when the
+			// promotion counts units — per sale unit (the line's value spread over its units).
+			$qualifying[]             = array(
+				'key'   => $line['key'],
+				'price' => (float) $line['price'] * (float) $line['qty'] / $count,
+				'qty'   => $count,
+			);
+			$real_qty[ $line['key'] ] = (float) $line['qty'];
+			$total_qty               += $count;
 		}
 
 		if ( $total_qty < $buy_qty || empty( $qualifying ) ) {
@@ -80,10 +93,7 @@ class BuyXPayY implements Type {
 		$needed           = $buy_qty * $sets;
 		$normal           = 0.0;
 		$consumed_by_line = array(); // line key => normal value of its consumed units.
-		$line_qty         = array(); // line key => total qty in the cart.
-		foreach ( $qualifying as $q ) {
-			$line_qty[ $q['key'] ] = $q['qty'];
-		}
+		$line_qty         = $real_qty; // line key => total qty in the cart.
 		foreach ( $qualifying as $q ) {
 			if ( $needed <= 0 ) {
 				break;
@@ -143,11 +153,12 @@ class BuyXPayY implements Type {
 		$scope    = $promotion->get( 'scope', 'product' );
 		$excluded = array_map( 'intval', (array) $promotion->get( 'excluded_product_ids', array() ) );
 
+		$by_units  = $this->counts_units( $promotion );
 		$total_qty = 0.0;
 		$present   = false;
 		foreach ( $cart as $line ) {
 			if ( $this->matches( $line, $promotion, $scope, $excluded ) ) {
-				$total_qty += (float) $line['qty'];
+				$total_qty += $this->line_count( $line, $by_units );
 				$present    = true;
 			}
 		}
@@ -181,6 +192,23 @@ class BuyXPayY implements Type {
 			);
 		}
 		return '';
+	}
+
+	/**
+	 * Whether the promotion counts sale units ("2 steaks for 300") rather than the
+	 * cart quantity (kg for weighed products — "3 kg for 100"). Default: quantity,
+	 * which is how every promotion behaved before the option existed.
+	 */
+	private function counts_units( Promotion $promotion ) {
+		return 'units' === $promotion->get( 'count_by', 'quantity' );
+	}
+
+	/** How much of a cart line counts towards the promotion. */
+	private function line_count( array $line, $by_units ) {
+		if ( $by_units && isset( $line['units'] ) && (float) $line['units'] > 0 ) {
+			return (float) $line['units'];
+		}
+		return (float) $line['qty'];
 	}
 
 	private function fmt_qty( $qty ) {

@@ -73,7 +73,7 @@ class Coupon {
 				'individual_use' => false,
 			);
 			if ( $promo->ends_at ) {
-				$coupon['date_expires'] = strtotime( $promo->ends_at );
+				$coupon['date_expires'] = $promo->ends_timestamp(); // real moment — the stored value is site wall-clock time.
 			}
 			return $coupon;
 		}
@@ -101,7 +101,7 @@ class Coupon {
 		);
 
 		if ( $promo->ends_at ) {
-			$coupon['date_expires'] = strtotime( $promo->ends_at );
+			$coupon['date_expires'] = $promo->ends_timestamp(); // real moment — the stored value is site wall-clock time.
 		}
 
 		return $coupon;

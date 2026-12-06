@@ -127,6 +127,11 @@ ids on the target store (see §3 on id mapping).
 ```
 `buy_quantity` may be fractional for weight-sold goods (e.g. `2` = 2 kg).
 
+`count_by` (optional): `"quantity"` (default) counts the cart quantity — kg for
+weighed products, also when they are sold by the unit. `"units"` counts sale
+units instead ("2 steaks for 300"): every unit of a weighed product sold by
+the unit counts as 1.
+
 **`buy_x_get_y`** — buy a condition, get a benefit (supports "Buy 4, Get 2").
 ```json
 {

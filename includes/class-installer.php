@@ -33,6 +33,29 @@ class Installer {
 	}
 
 	/**
+	 * One-time data fix. The edit form used to save an end date as 00:00:00 of that
+	 * day, so the promotion stopped as its last day began. Those rows move to
+	 * 23:59:59 of the same day. Only promotions created on this site (source
+	 * 'local'): Giorgio sends full timestamps and they stay as sent.
+	 *
+	 * @return int Rows changed.
+	 */
+	public static function fix_end_of_day() {
+		global $wpdb;
+		$table = self::promotions_table();
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+			return 0;
+		}
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		$changed = (int) $wpdb->query( "UPDATE {$table} SET ends_at = CONCAT( DATE( ends_at ), ' 23:59:59' ) WHERE source = 'local' AND ends_at IS NOT NULL AND ends_at <> '0000-00-00 00:00:00' AND TIME( ends_at ) = '00:00:00'" );
+		if ( $changed > 0 ) {
+			do_action( 'promeng_promotion_changed', 0, 'update' );
+		}
+		return $changed;
+	}
+
+	/**
 	 * Run on activation.
 	 */
 	public static function activate() {

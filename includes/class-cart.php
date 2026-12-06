@@ -152,6 +152,9 @@ class Cart {
 			}
 			$unit_price = isset( $item['promeng_base_price'] ) ? (float) $item['promeng_base_price'] : (float) $product->get_price();
 			$qty        = (float) $item['quantity'];
+			// A weighed product sold by the unit sits in the cart in kg (2 steaks of 200 g = 0.4);
+			// the unit-of-measure plugin keeps the number of units beside it. Elsewhere units = quantity.
+			$units      = ( isset( $item['ocwsu_quantity_in_units'] ) && (float) $item['ocwsu_quantity_in_units'] > 0 ) ? (float) $item['ocwsu_quantity_in_units'] : $qty;
 			$line_total = $unit_price * $qty;
 			$subtotal  += $line_total;
 
@@ -167,6 +170,7 @@ class Cart {
 				'category_ids' => $this->product_category_ids( $product ),
 				'price'        => $unit_price,
 				'qty'          => $qty,
+				'units'        => $units,
 				'line_total'   => $line_total,
 				'is_gift'      => ! empty( $item['promeng_gift'] ),
 			);

@@ -390,6 +390,7 @@ class Admin {
 		} elseif ( 'buy_x_pay_y' === $type ) {
 			$config = array(
 				'scope'                => isset( $post['scope'] ) && 'category' === $post['scope'] ? 'category' : 'product',
+				'count_by'             => isset( $post['count_by'] ) && 'units' === $post['count_by'] ? 'units' : 'quantity',
 				'buy_quantity'         => isset( $post['buy_quantity'] ) ? (float) $post['buy_quantity'] : 0,
 				'pay_amount'           => isset( $post['pay_amount'] ) ? (float) $post['pay_amount'] : 0,
 				'product_ids'          => isset( $post['product_ids'] ) ? array_map( 'intval', (array) $post['product_ids'] ) : array(),
@@ -439,8 +440,11 @@ class Admin {
 			'config'             => $config,
 			'limit_per_order'    => isset( $post['limit_per_order'] ) ? $post['limit_per_order'] : '',
 			'limit_per_customer' => isset( $post['limit_per_customer'] ) ? $post['limit_per_customer'] : '',
-			'starts_at'          => ! empty( $post['starts_at'] ) ? gmdate( 'Y-m-d H:i:s', strtotime( sanitize_text_field( $post['starts_at'] ) ) ) : null,
-			'ends_at'            => ! empty( $post['ends_at'] ) ? gmdate( 'Y-m-d H:i:s', strtotime( sanitize_text_field( $post['ends_at'] ) ) ) : null,
+			// The form sends days, not moments (stored as site wall-clock time, which is what is_live() compares against).
+			// Start = the first second of the day; end = the last second, so the end date itself is included
+			// (it used to be saved as 00:00:00 — the promotion stopped as its last day began).
+			'starts_at'          => self::day_bound( isset( $post['starts_at'] ) ? $post['starts_at'] : '', false ),
+			'ends_at'            => self::day_bound( isset( $post['ends_at'] ) ? $post['ends_at'] : '', true ),
 			'weekdays'           => isset( $post['weekdays'] ) ? array_map( 'intval', (array) $post['weekdays'] ) : array(),
 			'source'             => 'local',
 		);
@@ -533,5 +537,23 @@ class Admin {
 		$ids              = Usage::order_ids( absint( wp_unslash( $_GET['promeng_promo'] ) ) );
 		$vars['post__in'] = $ids ? $ids : array( 0 );
 		return $vars;
+	}
+	/**
+	 * A date from the edit form → the stored bound of that day: 00:00:00 for a start, 23:59:59 for an end.
+	 *
+	 * @param string $value Date as posted (Y-m-d).
+	 * @param bool   $end   True for the end of the day.
+	 * @return string|null
+	 */
+	private static function day_bound( $value, $end ) {
+		$value = sanitize_text_field( (string) $value );
+		if ( '' === $value ) {
+			return null;
+		}
+		$ts = strtotime( $value );
+		if ( ! $ts ) {
+			return null;
+		}
+		return gmdate( 'Y-m-d', $ts ) . ( $end ? ' 23:59:59' : ' 00:00:00' );
 	}
 }

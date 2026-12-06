@@ -59,6 +59,15 @@ $bxpy_terms       = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' 
 				</select>
 			</p>
 
+			<?php $count_by = isset( $cfg['count_by'] ) && 'units' === $cfg['count_by'] ? 'units' : 'quantity'; ?>
+			<p class="promeng-count-by">
+				<label><?php esc_html_e( 'The quantity is counted', 'promotion-engine' ); ?></label><br>
+				<select name="count_by" <?php echo esc_attr( $disabled ); ?>>
+					<option value="quantity" <?php selected( $count_by, 'quantity' ); ?>><?php esc_html_e( 'As in the cart — by weight (kg) for weighed products', 'promotion-engine' ); ?></option>
+					<option value="units" <?php selected( $count_by, 'units' ); ?>><?php esc_html_e( 'By units — every unit counts as 1, also for weighed products sold by the unit', 'promotion-engine' ); ?></option>
+				</select>
+			</p>
+
 			<p class="promeng-discount-row">
 				<label><?php esc_html_e( 'and pay (total)', 'promotion-engine' ); ?></label>
 				<input type="number" min="0" step="0.01" name="pay_amount" required value="<?php echo esc_attr( isset( $cfg['pay_amount'] ) ? $cfg['pay_amount'] : '' ); ?>" <?php echo esc_attr( $disabled ); ?>>

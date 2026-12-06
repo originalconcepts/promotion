@@ -68,7 +68,8 @@ class Repository {
 			'type'               => isset( $data['type'] ) ? (string) $data['type'] : 'discount',
 			'active'             => ! empty( $data['active'] ) ? 1 : 0,
 			'channels'           => isset( $data['channels'] ) ? implode( ',', (array) $data['channels'] ) : 'web',
-			'customer_type'      => in_array( isset( $data['customer_type'] ) ? $data['customer_type'] : 'all', array( 'all', 'registered', 'guest' ), true ) ? $data['customer_type'] : 'all',
+			// Missing key used to pass the in_array() test (default 'all') and then read the absent index → NULL into a NOT NULL column, and the insert failed.
+			'customer_type'      => ( isset( $data['customer_type'] ) && in_array( $data['customer_type'], array( 'all', 'registered', 'guest' ), true ) ) ? $data['customer_type'] : 'all',
 			'coupon_code'        => ! empty( $data['coupon_code'] ) ? (string) $data['coupon_code'] : null,
 			'requires_coupon'    => ! empty( $data['requires_coupon'] ) ? 1 : 0,
 			'show_label'         => ! empty( $data['show_label'] ) ? 1 : 0,

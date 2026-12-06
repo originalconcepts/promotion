@@ -36,6 +36,12 @@ class Plugin {
 			update_option( Installer::DB_VERSION_OPTION, Installer::DB_VERSION );
 		}
 
+		// One-time: end dates saved from the edit form as the first second of the day now cover the whole day.
+		if ( ! get_option( 'promeng_end_of_day_fixed' ) ) {
+			Installer::fix_end_of_day();
+			update_option( 'promeng_end_of_day_fixed', PROMENG_VERSION, false );
+		}
+
 		$this->engine = new Engine();
 
 		// Front-end application.
