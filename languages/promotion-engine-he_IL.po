@@ -1126,3 +1126,9 @@ msgstr "כמו בסל — לפי משקל (ק״ג) במוצרים שקילים"
 
 msgid "By units — every unit counts as 1, also for weighed products sold by the unit"
 msgstr "לפי יחידות — כל יחידה נספרת כ-1, גם במוצר שקיל שנמכר ביחידות"
+
+msgid "Promotion #%d"
+msgstr "מבצע #%d"
+
+msgid "Created by the promotions plugin so that WooCommerce reports show this promotion by name. Not active, gives no discount: edit the promotion in the promotions plugin."
+msgstr "נוצר על ידי תוסף המבצעים כדי שדוחות WooCommerce יציגו את המבצע בשמו. לא פעיל ולא נותן הנחה: עורכים את המבצע בתוסף המבצעים."

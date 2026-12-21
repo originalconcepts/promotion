@@ -49,6 +49,9 @@ class Plugin {
 		$this->catalog = new Catalog();
 		new Coupon();
 
+		// WooCommerce Analytics: the promotions' discounts as named coupon rows.
+		Reports::boot();
+
 		// Page-cache invalidation when a promotion changes.
 		( new Cache() )->hooks();
 
