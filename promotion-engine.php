@@ -3,7 +3,7 @@
  * Plugin Name:       Promotion Engine
  * Plugin URI:        https://giorgio.co.il
  * Description:        A self-contained promotions engine for WooCommerce (% / ₪ discount, Buy X Pay Y, Buy X Get Y). Works standalone, and can sync promotion definitions from Giorgio via API. Display name is a placeholder — rebrand via PROMENG_DISPLAY_NAME.
- * Version:           0.12.6
+ * Version:           0.12.7
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            OC Pluginz
@@ -53,7 +53,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // The suite's shared admin chrome (one "OC Pluginz" menu for every OC plugin on the site); the newest bundled copy wins.
 require_once __DIR__ . '/oc-pluginz/loader.php';
 
-define( 'PROMENG_VERSION', '0.12.6' );
+define( 'PROMENG_VERSION', '0.12.7' );
 define( 'PROMENG_FILE', __FILE__ );
 define( 'PROMENG_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PROMENG_URL', plugin_dir_url( __FILE__ ) );
@@ -62,6 +62,27 @@ define( 'PROMENG_BASENAME', plugin_basename( __FILE__ ) );
 // Rebrand point: change this one string to white-label the plugin in the UI.
 if ( ! defined( 'PROMENG_DISPLAY_NAME' ) ) {
 	define( 'PROMENG_DISPLAY_NAME', 'Promotion Engine' );
+}
+
+/**
+ * Sanitise a wc_price() string without breaking it.
+ *
+ * wp_kses_post() strips <bdi>, the wrapper WooCommerce puts around the amount so the
+ * currency symbol stays where the store's "currency position" setting says. Without it,
+ * on a right-to-left (Hebrew) page "₪ 49.90" shows the symbol on the right even when
+ * the setting is "left". This keeps <bdi> and the symbol's translate attribute.
+ *
+ * @param string $html Price html.
+ * @return string
+ */
+function promeng_kses_price( $html ) {
+	static $allowed = null;
+	if ( null === $allowed ) {
+		$allowed        = wp_kses_allowed_html( 'post' );
+		$allowed['bdi'] = array( 'class' => true, 'dir' => true );
+		$allowed['span'] = array_merge( isset( $allowed['span'] ) ? (array) $allowed['span'] : array(), array( 'translate' => true, 'dir' => true ) );
+	}
+	return wp_kses( (string) $html, $allowed );
 }
 
 // --- Includes -------------------------------------------------------------

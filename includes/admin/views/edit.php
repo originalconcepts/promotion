@@ -270,7 +270,7 @@ $product_options = function ( $ids ) {
 					</li>
 					<li>
 						<span class="promeng-stat-label"><?php esc_html_e( 'Total revenue', 'promotion-engine' ); ?></span>
-						<span class="promeng-stat-value"><?php echo wp_kses_post( wc_price( (float) $promeng_stats['revenue'] ) ); ?></span>
+						<span class="promeng-stat-value"><?php echo \promeng_kses_price( wc_price( (float) $promeng_stats['revenue'] ) ); ?></span>
 					</li>
 				</ul>
 			</div>

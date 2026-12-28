@@ -301,7 +301,7 @@ class Cart {
 		// show the plain base price and let the line total tell the story.
 		$units = isset( $cart_item['promeng_disc_units'] ) ? (int) $cart_item['promeng_disc_units'] : 0;
 		if ( $units > 0 && $units < (float) $cart_item['quantity'] ) {
-			return wp_kses_post( wc_price( $base ) );
+			return \promeng_kses_price( wc_price( $base ) );
 		}
 		return $this->before_after_html( $base, $current );
 	}
@@ -331,8 +331,8 @@ class Cart {
 	}
 
 	private function before_after_html( $base, $current ) {
-		return '<span class="promeng-was" style="text-decoration:line-through;color:#6b7280;opacity:1;margin-inline-end:6px;">' . wp_kses_post( wc_price( $base ) ) . '</span> '
-			. '<span class="promeng-now" style="color:#dc2626;font-weight:700;">' . wp_kses_post( wc_price( $current ) ) . '</span>';
+		return '<span class="promeng-was" style="text-decoration:line-through;color:#6b7280;opacity:1;margin-inline-end:6px;">' . \promeng_kses_price( wc_price( $base ) ) . '</span> '
+			. '<span class="promeng-now" style="color:#dc2626;font-weight:700;">' . \promeng_kses_price( wc_price( $current ) ) . '</span>';
 	}
 
 	/**
@@ -344,7 +344,7 @@ class Cart {
 	private function gift_price_html( $base ) {
 		$tag = '<span class="promeng-gift-badge">🎁 ' . esc_html__( 'Free gift', 'promotion-engine' ) . '</span>';
 		if ( $base > 0 ) {
-			return '<span class="promeng-was" style="text-decoration:line-through;color:#6b7280;margin-inline-end:6px;">' . wp_kses_post( wc_price( $base ) ) . '</span> ' . $tag;
+			return '<span class="promeng-was" style="text-decoration:line-through;color:#6b7280;margin-inline-end:6px;">' . \promeng_kses_price( wc_price( $base ) ) . '</span> ' . $tag;
 		}
 		return $tag;
 	}
@@ -389,7 +389,7 @@ class Cart {
 						/* translators: 1: promotion name, 2: amount saved. */
 						esc_html__( '%1$s — you saved %2$s', 'promotion-engine' ),
 						esc_html( $row['name'] ),
-						wp_kses_post( wc_price( $row['saved'] ) )
+						\promeng_kses_price( wc_price( $row['saved'] ) )
 					) . '</span></div>';
 			}
 		}
@@ -745,7 +745,7 @@ class Cart {
 				. '<th class="promeng-savings-label">' . esc_html( $item['name'] ) . '</th>'
 				// wc_price( -amount ) formats the minus the same way WooCommerce does
 				// on the checkout fee row, so the sign sits on the same side everywhere.
-				. '<td class="promeng-savings-amount" data-title="' . esc_attr( $item['name'] ) . '">' . wp_kses_post( wc_price( - $item['saved'] ) ) . '</td>'
+				. '<td class="promeng-savings-amount" data-title="' . esc_attr( $item['name'] ) . '">' . \promeng_kses_price( wc_price( - $item['saved'] ) ) . '</td>'
 				. '</tr>';
 		}
 		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput
@@ -784,7 +784,7 @@ class Cart {
 			// full-width flex line.
 			$out .= '<span class="promeng-savings-line">'
 				. '<span class="promeng-savings-label">' . esc_html( $item['name'] ) . '</span>'
-				. '<span class="promeng-savings-amount">' . wp_kses_post( wc_price( - $item['saved'] ) ) . '</span>'
+				. '<span class="promeng-savings-amount">' . \promeng_kses_price( wc_price( - $item['saved'] ) ) . '</span>'
 				. '</span>';
 		}
 		return $out;
@@ -841,7 +841,7 @@ class Cart {
 
 		echo '<span class="promeng-savings-line promeng-total-after">'
 			. '<span class="promeng-savings-label">' . esc_html__( 'Total after discount', 'promotion-engine' ) . '</span>'
-			. '<span class="promeng-savings-amount">' . wp_kses_post( wc_price( $net ) ) . '</span>'
+			. '<span class="promeng-savings-amount">' . \promeng_kses_price( wc_price( $net ) ) . '</span>'
 			. '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput
 	}
 
@@ -1092,7 +1092,7 @@ class Cart {
 			if ( $saved <= 0 ) {
 				return $html;
 			}
-			$new_amount = '-' . wp_kses_post( wc_price( $saved ) );
+			$new_amount = '-' . \promeng_kses_price( wc_price( $saved ) );
 			if ( '' !== $discount_html && false !== strpos( $html, $discount_html ) ) {
 				return str_replace( $discount_html, $new_amount, $html );
 			}
@@ -1116,8 +1116,8 @@ class Cart {
 			return $subtotal_html; // no discount on this line.
 		}
 		$args = array( 'currency' => $order->get_currency() );
-		return '<span style="text-decoration:line-through;color:#6b7280;margin-inline-end:6px;">' . wp_kses_post( wc_price( $sub, $args ) ) . '</span> '
-			. '<span style="color:#16a34a;font-weight:700;">' . wp_kses_post( wc_price( $tot, $args ) ) . '</span>';
+		return '<span style="text-decoration:line-through;color:#6b7280;margin-inline-end:6px;">' . \promeng_kses_price( wc_price( $sub, $args ) ) . '</span> '
+			. '<span style="color:#16a34a;font-weight:700;">' . \promeng_kses_price( wc_price( $tot, $args ) ) . '</span>';
 	}
 
 	/**

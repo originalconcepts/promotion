@@ -327,7 +327,7 @@ class Catalog {
 	}
 
 	private function ba( $old, $new ) {
-		return '<span class="promeng-was" style="text-decoration:line-through;color:#6b7280;opacity:1;margin-inline-end:6px;">' . wp_kses_post( $old ) . '</span> '
-			. '<span class="promeng-now" style="color:#dc2626;font-weight:700;">' . wp_kses_post( $new ) . '</span>';
+		return '<span class="promeng-was" style="text-decoration:line-through;color:#6b7280;opacity:1;margin-inline-end:6px;">' . \promeng_kses_price( $old ) . '</span> '
+			. '<span class="promeng-now" style="color:#dc2626;font-weight:700;">' . \promeng_kses_price( $new ) . '</span>';
 	}
 }

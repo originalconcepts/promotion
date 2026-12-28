@@ -153,7 +153,7 @@ $ranges = array(
 			<span class="promeng-kpi-ic" style="background:#e6f4ea;color:#16a34a;"><strong><?php echo esc_html( $currency ); ?></strong></span>
 			<div class="promeng-kpi-body">
 				<span class="promeng-kpi-label"><?php esc_html_e( 'Revenue with a promotion', 'promotion-engine' ); ?></span>
-				<span class="promeng-kpi-value"><?php echo wp_kses_post( wc_price( $k['revenue'] ) ); ?></span>
+				<span class="promeng-kpi-value"><?php echo \promeng_kses_price( wc_price( $k['revenue'] ) ); ?></span>
 				<span class="promeng-kpi-sub"><?php echo null === $k['revenue_pct'] ? '&nbsp;' : esc_html( sprintf( __( '%d%% of total revenue', 'promotion-engine' ), $k['revenue_pct'] ) ); ?></span>
 			</div>
 		</div>
@@ -161,7 +161,7 @@ $ranges = array(
 			<span class="promeng-kpi-ic" style="background:#fff3e0;color:#ea580c;"><span class="dashicons dashicons-tag"></span></span>
 			<div class="promeng-kpi-body">
 				<span class="promeng-kpi-label"><?php esc_html_e( 'Discounts given', 'promotion-engine' ); ?></span>
-				<span class="promeng-kpi-value"><?php echo wp_kses_post( wc_price( $k['discount'] ) ); ?></span>
+				<span class="promeng-kpi-value"><?php echo \promeng_kses_price( wc_price( $k['discount'] ) ); ?></span>
 				<span class="promeng-kpi-sub"><?php echo esc_html( sprintf( _n( '%s order', '%s orders', $k['orders'], 'promotion-engine' ), number_format_i18n( $k['orders'] ) ) ); ?></span>
 			</div>
 		</div>
@@ -169,7 +169,7 @@ $ranges = array(
 			<span class="promeng-kpi-ic" style="background:#f3e8ff;color:#7c3aed;"><span class="dashicons dashicons-chart-pie"></span></span>
 			<div class="promeng-kpi-body">
 				<span class="promeng-kpi-label"><?php esc_html_e( 'Promotion ROI', 'promotion-engine' ); ?></span>
-				<span class="promeng-kpi-value"><?php echo null === $k['roi'] ? '&mdash;' : wp_kses_post( wc_price( $k['roi'] ) ); ?></span>
+				<span class="promeng-kpi-value"><?php echo null === $k['roi'] ? '&mdash;' : \promeng_kses_price( wc_price( $k['roi'] ) ); ?></span>
 				<span class="promeng-kpi-sub"><?php echo esc_html( sprintf( __( 'per %s of discount given', 'promotion-engine' ), $currency ) ); ?></span>
 			</div>
 		</div>
@@ -276,8 +276,8 @@ $ranges = array(
 								0
 							<?php endif; ?>
 						</td>
-						<td class="promeng-num"><?php echo wp_kses_post( wc_price( $stats['revenue'] ) ); ?></td>
-						<td class="promeng-num promeng-discount"><?php echo $stats['discount'] > 0 ? '&minus;' . wp_kses_post( wc_price( $stats['discount'] ) ) : wp_kses_post( wc_price( 0 ) ); ?></td>
+						<td class="promeng-num"><?php echo \promeng_kses_price( wc_price( $stats['revenue'] ) ); ?></td>
+						<td class="promeng-num promeng-discount"><?php echo $stats['discount'] > 0 ? '&minus;' . \promeng_kses_price( wc_price( $stats['discount'] ) ) : \promeng_kses_price( wc_price( 0 ) ); ?></td>
 						<td>
 							<a class="promeng-toggle-switch <?php echo $p->active ? 'on' : 'off'; ?>" href="<?php echo esc_url( $action_url( 'toggle' ) ); ?>" aria-label="<?php echo $p->active ? esc_attr__( 'Active', 'promotion-engine' ) : esc_attr__( 'Off', 'promotion-engine' ); ?>"><span class="promeng-knob"></span></a>
 						</td>
